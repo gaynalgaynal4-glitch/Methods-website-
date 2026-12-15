@@ -23,7 +23,8 @@ class UpstashSessionStore extends Store {
   }
   get(sid, cb) { this.getAsync(sid).then(v => cb(null, v)).catch(cb); }
   set(sid, sess, cb) {
-    const seconds = Math.max(1, Math.ceil(((sess.cookie && sess.cookie.expires) ? new Date(sess.cookie.expires).getTime() : Date.now() + 8*60*60*1000) - Date.now()) / 1000);
+    const expiresAt = (sess.cookie && sess.cookie.expires) ? new Date(sess.cookie.expires).getTime() : Date.now() + 8 * 60 * 60 * 1000;
+    const seconds = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
     this.redis.set(this.key(sid), JSON.stringify(sess), { ex: seconds }).then(() => cb && cb(null)).catch(err => cb && cb(err));
   }
   destroy(sid, cb) { this.redis.del(this.key(sid)).then(() => cb && cb(null)).catch(err => cb && cb(err)); }
