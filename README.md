@@ -38,3 +38,10 @@ Open `http://localhost:3000`.
 - `POST https://api.tikqcapi.site/passport/api/extension/api.php` with the same Bearer header
 - `POST https://ps.tikquick.online/api/process?auth_userid=...&auth_token=...&selectmethod=...`
 - `POST /api/upload/init`, `/api/upload/chunk`, `/api/upload/complete` on the processing host.
+
+
+## Automatic login with companion extension
+
+The manual session-token field has been replaced by a pairing flow. Deploy this backend with Upstash Redis configured, then load the `companion-extension` folder as an unpacked Chrome extension. See `companion-extension/README.md` for setup. The user starts pairing on the website, explicitly clicks Capture in the extension, and signs in on TikQuick. The extension transfers the token to the backend for validation; the backend stores the derived processing credentials in the user's Redis-backed website session.
+
+Set `SESSION_SECRET` once in Render as an administrator-only secret. Website users never enter it.
