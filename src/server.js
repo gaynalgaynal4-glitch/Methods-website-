@@ -92,7 +92,11 @@ app.post('/api/auth/extension/start', async (req, res) => {
     req.session.tqPairNonce = nonce;
     await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
     res.json({ ok: true, nonce, loginUrl: 'https://tikquick.online/passport/api/extension/logintoextension.php', expiresIn: 300 });
-  } catch (e) { res.status(500).json({ error: 'Could not start TikQuick login pairing.' }); }
+  } catch (e) {
+    const requestId = require('crypto').randomBytes(6).toString('hex');
+    console.error(`[auth-extension-start:${requestId}]`, e && (e.stack || e.message || e));
+    res.status(500).json({ error: 'Could not start TikQuick login pairing. Check Render logs for request ' + requestId + '.' });
+  }
 });
 
 app.post('/api/auth/extension/complete', async (req, res) => {
