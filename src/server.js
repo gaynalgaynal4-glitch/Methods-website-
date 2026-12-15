@@ -81,34 +81,54 @@ async function tikquickFetch(url, options) {
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'TikQuick Web Studio' }));
 
-// Temporary existing authentication route: validates a user-provided TikQuick session token,
-// then stores the resulting processing credentials inside the Redis-backed Express session.
-// Direct website login remains unavailable until TikQuick supplies an approved callback/authorization flow.
-app.post('/api/auth/connect', async (req, res) => {
+// Companion-extension pairing: website creates a short-lived nonce tied to this
+// browser's existing Express session. The extension returns the TikQuick token
+// only after the user explicitly starts capture from the extension popup.
+app.post('/api/auth/extension/start', async (req, res) => {
   try {
-    const bearer = String(req.body.sessionToken || '').trim();
-    if (!bearer || bearer.length > 4096) return res.status(400).json({ error: 'Enter a valid TikQuick session token.' });
+    if (!sessionStore) return res.status(503).json({ error: 'Redis session storage is required for extension login.' });
+    const nonce = require('crypto').randomBytes(32).toString('base64url');
+    await sessionStore.redis.set(`tikquick:pair:${nonce}`, req.sessionID, { ex: 300 });
+    req.session.tqPairNonce = nonce;
+    await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
+    res.json({ ok: true, nonce, loginUrl: 'https://tikquick.online/passport/api/extension/logintoextension.php', expiresIn: 300 });
+  } catch (e) { res.status(500).json({ error: 'Could not start TikQuick login pairing.' }); }
+});
+
+app.post('/api/auth/extension/complete', async (req, res) => {
+  try {
+    if (!sessionStore) return res.status(503).json({ error: 'Redis session storage is unavailable.' });
+    const nonce = String(req.body.nonce || '');
+    const bearer = String(req.body.sessionToken || '');
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(nonce) || !bearer || bearer.length > 4096)
+      return res.status(400).json({ error: 'Invalid pairing information.' });
+
+    const pairKey = `tikquick:pair:${nonce}`;
+    const targetSid = await sessionStore.redis.get(pairKey);
+    if (!targetSid) return res.status(410).json({ error: 'Pairing expired. Start Connect TikQuick again.' });
+
+    // Validate the captured credential with TikQuick before storing anything.
     const profileResponse = await fetch(`${API}/passport/api/extension/me.php`, {
       headers: { Authorization: `Bearer ${bearer}` }, signal: AbortSignal.timeout(15000)
     });
-    if (!profileResponse.ok) {
-      if (profileResponse.status === 403) return res.status(403).json({ error: 'TikQuick account is banned or access is denied.' });
-      return res.status(401).json({ error: 'TikQuick rejected this session token. Sign in again and use a current token.' });
-    }
+    if (!profileResponse.ok) return res.status(401).json({ error: 'TikQuick rejected the login result.' });
     const profile = await profileResponse.json();
     const otuResponse = await fetch(`${API}/passport/api/extension/api.php`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+      method: 'POST', headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
       body: '{}', signal: AbortSignal.timeout(15000)
     });
     const otu = await readJson(otuResponse);
     const token = otu && otu.token && otu.token.token;
     const uid = otu && otu.token && otu.token.user_id;
-    if (!token || !uid) return res.status(502).json({ error: 'TikQuick authentication response did not contain the expected user_id/token fields. No processing token was stored.' });
-    req.session.tikquick = { token, uid, profile: { username: profile.username || profile.display_name || 'TikQuick user' } };
-    await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
-    res.json({ ok: true, profile: req.session.tikquick.profile });
-  } catch (e) { res.status(502).json({ error: e.message }); }
+    if (!token || !uid) return res.status(502).json({ error: 'TikQuick did not return valid processing credentials.' });
+
+    const targetSession = await sessionStore.getAsync(targetSid);
+    if (!targetSession) return res.status(410).json({ error: 'Website session expired. Start login again.' });
+    targetSession.tikquick = { token, uid, profile: { username: profile.username || profile.display_name || 'TikQuick user' } };
+    await sessionStore.redis.set(sessionStore.key(targetSid), JSON.stringify(targetSession), { ex: 8 * 60 * 60 });
+    await sessionStore.redis.del(pairKey);
+    res.json({ ok: true, connected: true, username: targetSession.tikquick.profile.username });
+  } catch (e) { res.status(502).json({ error: e.message || 'TikQuick authentication failed.' }); }
 });
 
 app.get('/api/auth/me', (req, res) => {
