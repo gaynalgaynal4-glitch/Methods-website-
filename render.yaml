@@ -17,3 +17,7 @@ services:
         value: https://tqps.mikeden.site
       - key: MAX_FILE_MB
         value: "400"
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
