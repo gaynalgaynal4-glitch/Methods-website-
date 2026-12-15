@@ -12,7 +12,7 @@
       <div class="section-head"><div><h2>Connect TikQuick</h2><p>Use your own TikQuick account session.</p></div><span class="step">01</span></div>
       <label for="sessionToken">TikQuick session token</label>
       <input id="sessionToken" type="password" autocomplete="off" placeholder="Paste your own session token">
-      <div class="hint">The token is sent to this Render backend over HTTPS, validated with TikQuick, and not saved to a database. The backend keeps the short-lived processing credentials in memory.</div>
+      <div class="hint">The token is sent to this backend over HTTPS. The backend validates it and stores the resulting processing credentials in your Upstash Redis-backed session. Direct TikQuick website login needs an official callback/API from TikQuick.</div>
       <button id="connectBtn" class="secondary">Connect account</button>
       <div id="authMsg" class="message"></div>
     </section>
