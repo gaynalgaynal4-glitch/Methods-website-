@@ -9,12 +9,10 @@
   <main class="shell">
     <header><div class="brand-mark">TQ</div><div><h1>TikQuick <span>Web Studio</span></h1><p>Standalone video processing workspace</p></div><span id="serverState" class="pill">Checking server…</span></header>
     <section class="panel" id="authPanel">
-      <div class="section-head"><div><h2>Connect TikQuick</h2><p>Use your own TikQuick account session.</p></div><span class="step">01</span></div>
-      <label for="sessionToken">TikQuick session token</label>
-      <input id="sessionToken" type="password" autocomplete="off" placeholder="Paste your own session token">
-      <div class="hint">The token is sent to this backend over HTTPS. The backend validates it and stores the resulting processing credentials in your Upstash Redis-backed session. Direct TikQuick website login needs an official callback/API from TikQuick.</div>
-      <button id="connectBtn" class="secondary">Connect account</button>
-      <div id="authMsg" class="message"></div>
+      <div class="section-head"><div><h2>Connect TikQuick</h2><p>Sign in on TikQuick's official website.</p></div><span class="step">01</span></div>
+      <p class="hint">1. Start pairing here. 2. Open the companion extension and choose Capture login. 3. Sign in on TikQuick. The extension sends the login result to this backend for validation and Redis storage.</p>
+      <button id="connectBtn">Start TikQuick login</button>
+      <div id="authMsg" class="message" aria-live="polite"></div>
     </section>
     <section class="panel">
       <div class="section-head"><div><h2>Video processor</h2><p>Upload a source video and send it to TikQuick.</p></div><span class="step">02</span></div>
