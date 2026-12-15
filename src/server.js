@@ -2,7 +2,8 @@ const express = require('express');
 const session = require('express-session');
 const multer = require('multer');
 const path = require('path');
-const https = require('https');
+const { Redis } = require('@upstash/redis');
+const { Store } = session;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -10,7 +11,32 @@ const API = 'https://api.tikqcapi.site';
 const PRIMARY = (process.env.TIKQUICK_PRIMARY || 'https://ps.tikquick.online').replace(/\/$/, '');
 const FALLBACK = (process.env.TIKQUICK_FALLBACK || 'https://tqps.mikeden.site').replace(/\/$/, '');
 const MAX_FILE_MB = Number(process.env.MAX_FILE_MB || 400);
-const sessions = new Map(); // In-memory only; reconnect after a Render restart.
+// Persist Express sessions in Upstash Redis so sessions survive Render restarts.
+class UpstashSessionStore extends Store {
+  constructor(redis, prefix = 'tikquick:sess:') { super(); this.redis = redis; this.prefix = prefix; }
+  key(sid) { return `${this.prefix}${sid}`; }
+  async getAsync(sid) {
+    const value = await this.redis.get(this.key(sid));
+    if (value == null) return null;
+    if (typeof value === 'string') { try { return JSON.parse(value); } catch { return null; } }
+    return value;
+  }
+  get(sid, cb) { this.getAsync(sid).then(v => cb(null, v)).catch(cb); }
+  set(sid, sess, cb) {
+    const seconds = Math.max(1, Math.ceil(((sess.cookie && sess.cookie.expires) ? new Date(sess.cookie.expires).getTime() : Date.now() + 8*60*60*1000) - Date.now()) / 1000);
+    this.redis.set(this.key(sid), JSON.stringify(sess), { ex: seconds }).then(() => cb && cb(null)).catch(err => cb && cb(err));
+  }
+  destroy(sid, cb) { this.redis.del(this.key(sid)).then(() => cb && cb(null)).catch(err => cb && cb(err)); }
+  touch(sid, sess, cb) { this.set(sid, sess, cb); }
+}
+
+let sessionStore;
+if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
+  const redis = new Redis({ url: process.env.UPSTASH_REDIS_REST_URL, token: process.env.UPSTASH_REDIS_REST_TOKEN });
+  sessionStore = new UpstashSessionStore(redis);
+} else if (process.env.NODE_ENV === 'production') {
+  throw new Error('Missing UPSTASH_REDIS_REST_URL or UPSTASH_REDIS_REST_TOKEN');
+}
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -18,7 +44,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(session({
   name: 'tq.sid',
   secret: process.env.SESSION_SECRET || 'development-only-change-this-secret',
-  resave: false, saveUninitialized: false,
+  store: sessionStore, resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 8 *  60 * 60 * 1000 }
 }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
@@ -36,7 +62,7 @@ async function readJson(response) {
   return data;
 }
 function credentials(req) {
-  const c = sessions.get(req.sessionID);
+  const c = req.session.tikquick;
   if (!c) throw new Error('Connect your TikQuick account first.');
   return c;
 }
@@ -55,8 +81,9 @@ async function tikquickFetch(url, options) {
 
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'TikQuick Web Studio' }));
 
-// User supplies their own TikQuick web session token. It is kept server-side in memory,
-// exchanged for the short-lived OTU token using the same API call as the extension.
+// Temporary existing authentication route: validates a user-provided TikQuick session token,
+// then stores the resulting processing credentials inside the Redis-backed Express session.
+// Direct website login remains unavailable until TikQuick supplies an approved callback/authorization flow.
 app.post('/api/auth/connect', async (req, res) => {
   try {
     const bearer = String(req.body.sessionToken || '').trim();
@@ -78,18 +105,18 @@ app.post('/api/auth/connect', async (req, res) => {
     const token = otu && otu.token && otu.token.token;
     const uid = otu && otu.token && otu.token.user_id;
     if (!token || !uid) return res.status(502).json({ error: 'TikQuick authentication response did not contain the expected user_id/token fields. No processing token was stored.' });
-    sessions.set(req.sessionID, { token, uid, profile });
-    res.json({ ok: true, profile: { username: profile.username || profile.display_name || 'TikQuick user' } });
+    req.session.tikquick = { token, uid, profile: { username: profile.username || profile.display_name || 'TikQuick user' } };
+    await new Promise((resolve, reject) => req.session.save(err => err ? reject(err) : resolve()));
+    res.json({ ok: true, profile: req.session.tikquick.profile });
   } catch (e) { res.status(502).json({ error: e.message }); }
 });
 
 app.get('/api/auth/me', (req, res) => {
-  const c = sessions.get(req.sessionID);
+  const c = req.session.tikquick;
   res.json({ connected: !!c, profile: c ? { username: c.profile.username || c.profile.display_name || 'TikQuick user' } : null });
 });
 app.post('/api/auth/logout', (req, res) => {
-  sessions.delete(req.sessionID);
-  req.session.destroy(() => res.json({ ok: true }));
+  req.session.destroy(() => { res.clearCookie('tq.sid'); res.json({ ok: true }); });
 });
 
 app.get('/api/server-status', async (_req, res) => {
