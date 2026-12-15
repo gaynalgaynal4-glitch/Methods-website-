@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "TikQuick Web Studio Companion",
+  "version": "1.0.0",
+  "description": "Transfers a TikQuick login result to your own TikQuick Web Studio after explicit user action.",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "optional_host_permissions": ["https://*/*"],
+  "host_permissions": ["https://tikquick.online/*"],
+  "action": { "default_popup": "popup.html", "default_title": "TikQuick Companion" },
+  "content_scripts": [{
+    "matches": ["https://tikquick.online/passport/api/extension/logintoextension.php*"],
+    "js": ["tikquick-content.js"],
+    "run_at": "document_idle"
+  }],
+  "background": { "service_worker": "background.js" }
+}
