@@ -4,7 +4,7 @@ document.getElementById('capture').addEventListener('click', async()=>{
   try {
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
     if(!tab?.id) throw new Error('Open your TikQuick Web Studio tab first.');
-    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>({nonce:window.__TQ_PAIRING_NONCE__||null,origin:location.origin})});
+    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:()=>({nonce:document.documentElement?.dataset?.tqPairingNonce||null,origin:location.origin})});
     if(!result?.nonce) throw new Error('Go to your website and click “Start TikQuick login” first. Keep that tab active.');
     const origin=result.origin;
     const granted=await chrome.permissions.request({origins:[origin+'/*']});

@@ -8,7 +8,7 @@ This companion extension is an explicit, user-initiated bridge between the TikQu
 3. Enable Developer mode.
 4. Choose **Load unpacked** and select this `companion-extension` folder.
 5. Open your TikQuick Web Studio website and click **Start TikQuick login**.
-6. Keep that website tab active. Click the companion extension icon, then **Capture TikQuick login**.
+6. Keep that website tab active. Click the companion extension icon, then **Capture TikQuick login**. The extension reads the pairing nonce from a DOM data attribute because Chrome extension scripts run in an isolated JavaScript world.
 7. The extension opens TikQuick's official login page. Sign in there.
 8. When TikQuick exposes `#extension-token` with its `data-token` value, the extension sends it to the backend for validation. Return to the website; it should show connected.
 
