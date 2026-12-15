@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: tikquick-web-studio
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TIKQUICK_PRIMARY
+        value: https://ps.tikquick.online
+      - key: TIKQUICK_FALLBACK
+        value: https://tqps.mikeden.site
+      - key: MAX_FILE_MB
+        value: "400"
