@@ -1,1 +1,32 @@
-
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101116"><title>TikQuick Web Studio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header><div class="brand-mark">TQ</div><div><h1>TikQuick <span>Web Studio</span></h1><p>Standalone video processing workspace</p></div><span id="serverState" class="pill">Checking server…</span></header>
+    <section class="panel" id="authPanel">
+      <div class="section-head"><div><h2>Connect TikQuick</h2><p>Use your own TikQuick account session.</p></div><span class="step">01</span></div>
+      <label for="sessionToken">TikQuick session token</label>
+      <input id="sessionToken" type="password" autocomplete="off" placeholder="Paste your own session token">
+      <div class="hint">The token is sent to this Render backend over HTTPS, validated with TikQuick, and not saved to a database. The backend keeps the short-lived processing credentials in memory.</div>
+      <button id="connectBtn" class="secondary">Connect account</button>
+      <div id="authMsg" class="message"></div>
+    </section>
+    <section class="panel">
+      <div class="section-head"><div><h2>Video processor</h2><p>Upload a source video and send it to TikQuick.</p></div><span class="step">02</span></div>
+      <label class="drop" for="videoFile"><span class="upload-icon">↑</span><strong id="fileTitle">Choose a video</strong><small id="fileMeta">MP4, MOV, MKV, WebM and supported formats</small><input id="videoFile" type="file" accept="video/*,.mkv,.avi,.m4v"></label>
+      <label for="methodSelect">Processing method</label>
+      <select id="methodSelect"><option value="orion">Default (Orion)</option></select>
+      <div class="progress-wrap" id="progressWrap" hidden><div class="progress-label"><span id="progressLabel">Uploading…</span><b id="progressPct">0%</b></div><div class="track"><div id="progressBar"></div></div></div>
+      <button id="processBtn" disabled>Start processing</button>
+      <div id="processMsg" class="message"></div>
+    </section>
+    <footer><span>Website + backend served by one Render service</span><button id="logoutBtn" class="text-btn">Disconnect</button></footer>
+    <p class="disclaimer">This is an independent web client. TikQuick's external API servers are still required for processing; this project bundles its own website and backend, not TikQuick's remote processing infrastructure.</p>
+  </main>
+  <script src="/app.js"></script>
+</body></html>
